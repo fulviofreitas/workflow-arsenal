@@ -17,8 +17,8 @@ Run frontend tests with coverage. Supports Vitest, Jest, and other Node.js test 
 |:------|:---------|:--------|:------------|
 | `working-directory` | No | `frontend` | Frontend working directory |
 | `node-version` | No | `20` | Node.js version |
-| `test-command` | No | `npm run test` | Test command |
-| `coverage-command` | No | `npm run test:coverage` | Test with coverage command |
+| `test-command` | No | `npm run test` | Test command (run by the shell; pass a literal, never event data) |
+| `coverage-command` | No | `npm run test:coverage` | Test with coverage command (run by the shell; pass a literal, never event data) |
 | `run-coverage` | No | `true` | Run tests with coverage |
 
 ## Outputs

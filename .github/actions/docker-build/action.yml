@@ -196,22 +196,31 @@ runs:
     - name: 📊 Generate build summary
       if: always()
       shell: bash
+      # Values reach the script via env, never spliced into the script text
+      # (zizmor: template-injection). Tags derive from git refs (branch / PR).
+      env:
+        IMAGE: ${{ inputs.image-name }}
+        PLATFORMS: ${{ inputs.platforms }}
+        PUSHED: ${{ inputs.push }}
+        SBOM: ${{ inputs.generate-sbom }}
+        PROVENANCE: ${{ inputs.generate-provenance }}
+        TAGS: ${{ steps.meta.outputs.tags }}
       run: |
-        cat >> $GITHUB_STEP_SUMMARY << EOF
+        cat >> "$GITHUB_STEP_SUMMARY" << EOF
         ## 🐳 Docker Build Summary
 
         | Property | Value |
         |:---------|:------|
-        | 📦 Image | \`${{ inputs.image-name }}\` |
-        | 🏗️ Platforms | \`${{ inputs.platforms }}\` |
-        | 📤 Pushed | \`${{ inputs.push }}\` |
-        | 🔏 SBOM | \`${{ inputs.generate-sbom }}\` |
-        | 📝 Provenance | \`${{ inputs.generate-provenance }}\` |
+        | 📦 Image | \`${IMAGE}\` |
+        | 🏗️ Platforms | \`${PLATFORMS}\` |
+        | 📤 Pushed | \`${PUSHED}\` |
+        | 🔏 SBOM | \`${SBOM}\` |
+        | 📝 Provenance | \`${PROVENANCE}\` |
 
         ### 🏷️ Tags
 
         \`\`\`
-        ${{ steps.meta.outputs.tags }}
+        ${TAGS}
         \`\`\`
 
         ---

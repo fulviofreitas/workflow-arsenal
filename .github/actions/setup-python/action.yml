@@ -60,7 +60,15 @@ runs:
       if: inputs.use-uv == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: uv python install ${{ inputs.python-version }}
+      # Inputs reach the scripts via env, never spliced into the script text
+      # (zizmor: template-injection). Unquoted on purpose: `uv python install`
+      # accepts several space-separated versions; the value is never parsed as
+      # shell code.
+      env:
+        REQUESTED_PYTHON_VERSION: ${{ inputs.python-version }}
+      run: |
+        # shellcheck disable=SC2086
+        uv python install $REQUESTED_PYTHON_VERSION
 
     - name: 📚 Install dependencies with uv
       if: inputs.use-uv == 'true' && inputs.install-dev == 'true'
@@ -109,8 +117,10 @@ runs:
       id: python-info
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        USE_UV: ${{ inputs.use-uv }}
       run: |
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
+        if [ "$USE_UV" = "true" ]; then
           VERSION=$(uv run python --version | cut -d' ' -f2)
         else
           VERSION=$(python --version | cut -d' ' -f2)

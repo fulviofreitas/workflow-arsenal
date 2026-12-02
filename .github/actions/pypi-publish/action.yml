@@ -131,8 +131,12 @@ runs:
     - name: 📊 Set result
       id: result
       shell: bash
+      # Inputs reach the scripts via env, never spliced into the script text
+      # (zizmor: template-injection).
+      env:
+        DRY_RUN: ${{ inputs.dry-run }}
       run: |
-        if [ "${{ inputs.dry-run }}" = "true" ]; then
+        if [ "$DRY_RUN" = "true" ]; then
           echo "published=false" >> $GITHUB_OUTPUT
           echo "🧪 Dry-run mode - package not published"
         else
@@ -146,12 +150,12 @@ runs:
     - name: 📝 Generate summary
       if: always()
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        PACKAGE_NAME: ${{ steps.build.outputs.package-name }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        REPO_URL: ${{ inputs.repository-url }}
       run: |
-        VERSION="${{ inputs.version }}"
-        PACKAGE_NAME="${{ steps.build.outputs.package-name }}"
-        DRY_RUN="${{ inputs.dry-run }}"
-        REPO_URL="${{ inputs.repository-url }}"
-
         # Determine target registry
         if [ -n "$REPO_URL" ] && [[ "$REPO_URL" == *"test.pypi"* ]]; then
           REGISTRY="TestPyPI"

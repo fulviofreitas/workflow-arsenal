@@ -237,6 +237,10 @@ jobs:
           password: ${{ secrets.registry-password }}
 
       - name: 🔀 Create multi-arch manifest (staging tag only)
+        # Inputs reach the scripts in this workflow via env, never by splicing
+        # them into the script text (zizmor: template-injection).
+        env:
+          IMAGE: ${{ inputs.image-name }}
         run: |
           # The index is assembled ONCE, under a per-commit STAGING tag that no
           # consumer watches. The real tags (`latest`, semver, short-sha, …) are
@@ -250,9 +254,9 @@ jobs:
           # 04:15:07Z), Kyverno admitted the Deployment 1s before the signature
           # existed, and the Deployment-scoped PolicyReport fossilised as
           # "no signatures found" (KyvernoResourceNonCompliant).
-          STAGING_TAG="${{ inputs.image-name }}:build-${{ github.sha }}"
-          AMD64_TAG="${{ inputs.image-name }}:amd64-${{ github.sha }}"
-          ARM64_TAG="${{ inputs.image-name }}:arm64-${{ github.sha }}"
+          STAGING_TAG="${IMAGE}:build-${GITHUB_SHA}"
+          AMD64_TAG="${IMAGE}:amd64-${GITHUB_SHA}"
+          ARM64_TAG="${IMAGE}:arm64-${GITHUB_SHA}"
 
           echo "📦 Source images:"
           echo "  - ${AMD64_TAG}"
@@ -266,9 +270,11 @@ jobs:
       - name: 🔍 Inspect manifest
         id: inspect
         shell: bash
+        env:
+          IMAGE: ${{ inputs.image-name }}
         run: |
           set -euo pipefail
-          STAGING_TAG="${{ inputs.image-name }}:build-${{ github.sha }}"
+          STAGING_TAG="${IMAGE}:build-${GITHUB_SHA}"
           # For a multi-arch manifest LIST, the parent (list) digest is the
           # sha256 of the raw manifest bytes. `docker buildx imagetools inspect
           # --raw` outputs those bytes verbatim, so sha256sum gives the parent
@@ -420,23 +426,29 @@ jobs:
           push-to-registry: true
 
       - name: 📊 Generate build summary
+        env:
+          IMAGE: ${{ inputs.image-name }}
+          PUSHED: ${{ inputs.push }}
+          SBOM: ${{ inputs.generate-sbom }}
+          PROVENANCE: ${{ inputs.generate-provenance }}
+          TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
-          cat >> $GITHUB_STEP_SUMMARY << EOF
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
           ## 🐳 Docker Build Summary
 
           | Property | Value |
           |:---------|:------|
-          | 📦 Image | \`${{ inputs.image-name }}\` |
+          | 📦 Image | \`${IMAGE}\` |
           | 🏗️ Platforms | \`linux/amd64, linux/arm64\` |
-          | 📤 Pushed | \`${{ inputs.push }}\` |
-          | 🔏 SBOM | \`${{ inputs.generate-sbom }}\` |
-          | 📝 Provenance | \`${{ inputs.generate-provenance }}\` |
+          | 📤 Pushed | \`${PUSHED}\` |
+          | 🔏 SBOM | \`${SBOM}\` |
+          | 📝 Provenance | \`${PROVENANCE}\` |
           | 🚀 Build Type | Native runners (parallel) |
 
           ### 🏷️ Tags
 
           \`\`\`
-          ${{ needs.prepare.outputs.tags }}
+          ${TAGS}
           \`\`\`
 
           ### ⚡ Performance
@@ -494,13 +506,15 @@ jobs:
             type=registry,ref=${{ inputs.image-name }}:cache-arm64
 
       - name: 📊 Generate build summary
+        env:
+          IMAGE: ${{ inputs.image-name }}
         run: |
-          cat >> $GITHUB_STEP_SUMMARY << EOF
+          cat >> "$GITHUB_STEP_SUMMARY" << EOF
           ## 🐳 Docker Build Summary (PR)
 
           | Property | Value |
           |:---------|:------|
-          | 📦 Image | \`${{ inputs.image-name }}\` |
+          | 📦 Image | \`${IMAGE}\` |
           | 🏗️ Platforms | \`linux/amd64, linux/arm64\` |
           | 📤 Pushed | \`false\` |
           | 🔍 Mode | PR validation (QEMU) |

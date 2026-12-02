@@ -53,23 +53,34 @@ runs:
       id: typecheck
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Inputs reach the script via env, never by splicing them into the script
+      # text (zizmor: template-injection). src-path is expanded unquoted on
+      # purpose (space-separated paths keep working) but is never parsed as
+      # shell code.
+      env:
+        USE_UV: ${{ inputs.use-uv }}
+        TYPECHECK_STRICT: ${{ inputs.strict }}
+        TYPECHECK_IGNORE_MISSING: ${{ inputs.ignore-missing-imports }}
+        TYPECHECK_SRC_PATH: ${{ inputs.src-path }}
+        TYPECHECK_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
       run: |
         set +e
         echo "🔬 Running mypy type checker..."
 
         # Build args
         ARGS=""
-        if [ "${{ inputs.strict }}" = "true" ]; then
+        if [ "$TYPECHECK_STRICT" = "true" ]; then
           ARGS="$ARGS --strict"
         fi
-        if [ "${{ inputs.ignore-missing-imports }}" = "true" ]; then
+        if [ "$TYPECHECK_IGNORE_MISSING" = "true" ]; then
           ARGS="$ARGS --ignore-missing-imports"
         fi
 
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
-          OUTPUT=$(uv run mypy ${{ inputs.src-path }} $ARGS 2>&1)
+        # shellcheck disable=SC2086
+        if [ "$USE_UV" = "true" ]; then
+          OUTPUT=$(uv run mypy $TYPECHECK_SRC_PATH $ARGS 2>&1)
         else
-          OUTPUT=$(mypy ${{ inputs.src-path }} $ARGS 2>&1)
+          OUTPUT=$(mypy $TYPECHECK_SRC_PATH $ARGS 2>&1)
         fi
 
         EXIT_CODE=$?
@@ -89,7 +100,7 @@ runs:
           echo "passed=false" >> $GITHUB_OUTPUT
           echo "::warning::Type checking found ${ERROR_COUNT} issue(s)"
 
-          if [ "${{ inputs.fail-on-error }}" = "true" ]; then
+          if [ "$TYPECHECK_FAIL_ON_ERROR" = "true" ]; then
             exit 1
           fi
         fi

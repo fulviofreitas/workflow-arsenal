@@ -67,20 +67,41 @@ runs:
       id: test
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Inputs reach the script via env, never by splicing them into the script
+      # text (zizmor: template-injection). Path inputs are expanded unquoted on
+      # purpose (space-separated lists keep working) but are never parsed as
+      # shell code.
+      env:
+        USE_UV: ${{ inputs.use-uv }}
+        COV_ENABLED: ${{ inputs.coverage-report }}
+        COV_SRC_PATH: ${{ inputs.src-path }}
+        COV_REPORT_FORMAT: ${{ inputs.coverage-format }}
+        TEST_PATH: ${{ inputs.test-path }}
+        TEST_ARGS: ${{ inputs.test-args }}
       run: |
         set +e
         echo "🧪 Running pytest..."
 
         # Build coverage args
         COV_ARGS=""
-        if [ "${{ inputs.coverage-report }}" = "true" ]; then
-          COV_ARGS="--cov=${{ inputs.src-path }} --cov-report=${{ inputs.coverage-format }} --cov-report=term-missing"
+        if [ "$COV_ENABLED" = "true" ]; then
+          COV_ARGS="--cov=${COV_SRC_PATH} --cov-report=${COV_REPORT_FORMAT} --cov-report=term-missing"
         fi
 
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
-          uv run pytest ${{ inputs.test-path }} $COV_ARGS ${{ inputs.test-args }}
+        # test-args is a shell fragment by contract (quoting such as
+        # -k "not slow" is honoured), so it is evaluated by the shell exactly as
+        # before. It must only ever hold a literal chosen by the calling
+        # workflow, never event or payload data.
+        if ! eval "EXTRA_TEST_ARGS=(${TEST_ARGS})"; then
+          echo "::error title=python-test::test-args is not valid shell syntax"
+          exit 2
+        fi
+
+        # shellcheck disable=SC2086
+        if [ "$USE_UV" = "true" ]; then
+          uv run pytest $TEST_PATH $COV_ARGS "${EXTRA_TEST_ARGS[@]}"
         else
-          pytest ${{ inputs.test-path }} $COV_ARGS ${{ inputs.test-args }}
+          pytest $TEST_PATH $COV_ARGS "${EXTRA_TEST_ARGS[@]}"
         fi
 
         EXIT_CODE=$?

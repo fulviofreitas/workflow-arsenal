@@ -83,53 +83,67 @@ runs:
       id: scan
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Inputs reach the script via env, never by splicing them into the script
+      # text (zizmor: template-injection). Arguments are collected in bash
+      # arrays instead of strings re-parsed with `eval`, so no input value is
+      # ever evaluated as shell code. `config` and `target-path` are expanded
+      # unquoted on purpose: they are space-separated lists.
+      env:
+        SCAN_CONFIG: ${{ inputs.config }}
+        SCAN_TARGET: ${{ inputs.target-path }}
+        SCAN_EXCLUDES: ${{ inputs.exclude-paths }}
+        SCAN_SEVERITY: ${{ inputs.severity }}
+        SARIF_OUTPUT: ${{ inputs.sarif-output }}
       run: |
         echo "🔍 Starting Semgrep security scan..."
-        echo "📁 Config: ${{ inputs.config }}"
-        echo "📁 Target: ${{ inputs.target-path }}"
-        echo "🚫 Exclude: ${{ inputs.exclude-paths }}"
-        echo "⚠️  Min severity: ${{ inputs.severity }}"
+        echo "📁 Config: ${SCAN_CONFIG}"
+        echo "📁 Target: ${SCAN_TARGET}"
+        echo "🚫 Exclude: ${SCAN_EXCLUDES}"
+        echo "⚠️  Min severity: ${SCAN_SEVERITY}"
         echo "-------------------------------------------"
 
         set +e
 
-        # Build exclude arguments
-        EXCLUDE_ARGS=""
-        IFS=',' read -ra EXCLUDES <<< "${{ inputs.exclude-paths }}"
+        # Build exclude arguments (comma-separated patterns, passed literally)
+        EXCLUDE_ARGS=()
+        IFS=',' read -ra EXCLUDES <<< "$SCAN_EXCLUDES"
         for pattern in "${EXCLUDES[@]}"; do
-          EXCLUDE_ARGS="$EXCLUDE_ARGS --exclude '$pattern'"
+          EXCLUDE_ARGS+=(--exclude "$pattern")
         done
 
-        # Build config arguments
-        CONFIG_ARGS=""
-        for cfg in ${{ inputs.config }}; do
-          CONFIG_ARGS="$CONFIG_ARGS --config $cfg"
+        # Build config arguments (space-separated rulesets / paths)
+        CONFIG_ARGS=()
+        # shellcheck disable=SC2086
+        for cfg in $SCAN_CONFIG; do
+          CONFIG_ARGS+=(--config "$cfg")
         done
 
         # Run scan with text output for logs
         echo "📋 Running scan..."
-        eval semgrep $CONFIG_ARGS \
-          --severity ${{ inputs.severity }} \
-          $EXCLUDE_ARGS \
+        # shellcheck disable=SC2086
+        semgrep "${CONFIG_ARGS[@]}" \
+          --severity "$SCAN_SEVERITY" \
+          "${EXCLUDE_ARGS[@]}" \
           --no-git-ignore \
-          ${{ inputs.target-path }} 2>&1 | tee scan-output.txt
+          $SCAN_TARGET 2>&1 | tee scan-output.txt
 
         SCAN_EXIT_CODE=${PIPESTATUS[0]}
 
         # Run scan with SARIF output
         echo ""
         echo "📊 Generating SARIF report..."
-        eval semgrep $CONFIG_ARGS \
-          --severity ${{ inputs.severity }} \
-          $EXCLUDE_ARGS \
+        # shellcheck disable=SC2086
+        semgrep "${CONFIG_ARGS[@]}" \
+          --severity "$SCAN_SEVERITY" \
+          "${EXCLUDE_ARGS[@]}" \
           --no-git-ignore \
-          --sarif --output ${{ inputs.sarif-output }} \
-          ${{ inputs.target-path }} 2>/dev/null || true
+          --sarif --output "$SARIF_OUTPUT" \
+          $SCAN_TARGET 2>/dev/null || true
 
         # Ensure SARIF file exists
-        if [ ! -s "${{ inputs.sarif-output }}" ]; then
+        if [ ! -s "$SARIF_OUTPUT" ]; then
           echo "Creating empty SARIF file..."
-          cat > "${{ inputs.sarif-output }}" << 'EOF'
+          cat > "$SARIF_OUTPUT" << 'EOF'
         {
           "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
           "version": "2.1.0",
@@ -148,7 +162,7 @@ runs:
         fi
 
         # Count findings from SARIF (most reliable)
-        FINDINGS_COUNT=$(grep -o '"ruleId"' "${{ inputs.sarif-output }}" 2>/dev/null | wc -l | tr -d '[:space:]' || echo "0")
+        FINDINGS_COUNT=$(grep -o '"ruleId"' "$SARIF_OUTPUT" 2>/dev/null | wc -l | tr -d '[:space:]' || echo "0")
 
         # Ensure it's a valid number
         if ! [[ "$FINDINGS_COUNT" =~ ^[0-9]+$ ]]; then
@@ -190,6 +204,8 @@ runs:
     - name: ❌ Check for security failures
       if: steps.scan.outputs.passed == 'false' && inputs.fail-on-findings == 'true'
       shell: bash
+      env:
+        FINDINGS_COUNT: ${{ steps.scan.outputs.findings_count }}
       run: |
-        echo "::error::🔒 Security scan found ${{ steps.scan.outputs.findings_count }} vulnerabilities! Please review the findings."
+        echo "::error::🔒 Security scan found ${FINDINGS_COUNT} vulnerabilities! Please review the findings."
         exit 1

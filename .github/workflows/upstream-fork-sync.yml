@@ -132,9 +132,10 @@ jobs:
         env:
           BR: ${{ inputs.upstream-branch }}
           UPSTREAM: ${{ inputs.upstream-repo }}
+          UPSTREAM_SHA: ${{ steps.cmp.outputs.upstream_sha }}
         run: |
           set -euo pipefail
-          short=$(echo "${{ steps.cmp.outputs.upstream_sha }}" | cut -c1-7)
+          short=$(printf '%s' "$UPSTREAM_SHA" | cut -c1-7)
           branch="upstream-sync/${short}"
           echo "name=$branch" >> "$GITHUB_OUTPUT"
           git checkout -B "$branch"

@@ -207,11 +207,15 @@ jobs:
 
       - name: Resolve context repo name
         id: context_name
+        # Event values reach scripts via env, never by splicing them into the
+        # script text (zizmor: template-injection).
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
           if [ -n "$CONTEXT_REPO_NAME_INPUT" ]; then
             NAME="$CONTEXT_REPO_NAME_INPUT"
           else
-            NAME="${{ github.event.repository.name }}-context"
+            NAME="${REPO_NAME}-context"
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -447,8 +451,10 @@ jobs:
 
       - name: Detect changes
         id: changes
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          BASE_REF="origin/${{ github.event.repository.default_branch }}"
+          BASE_REF="origin/${DEFAULT_BRANCH}"
           # Squash anything the agent did to a single delta from base branch.
           git reset --mixed "$BASE_REF" 2>/dev/null || true
 
@@ -490,6 +496,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.pr_token.outputs.token }}
           PR_TOKEN: ${{ steps.pr_token.outputs.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           git push -u "https://x-access-token:${PR_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$FIX_BRANCH":"$FIX_BRANCH"
           AGENT_SUMMARY=""
@@ -524,7 +531,7 @@ jobs:
             --draft \
             --title "[draft-fix] ${ISSUE_TITLE}" \
             --body-file /tmp/pr-body.md \
-            --base "${{ github.event.repository.default_branch }}" \
+            --base "$DEFAULT_BRANCH" \
             --head "$FIX_BRANCH"
 
       - name: Post no-changes comment
@@ -558,6 +565,8 @@ jobs:
 
       - name: Write GitHub Step Summary
         if: always()
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set +e
           MAX_TURNS_HIT="no"
@@ -578,7 +587,7 @@ jobs:
 
           FILES_TABLE=""
           if [ -n "$PR_URL" ] || [ -n "${FIX_BRANCH:-}" ]; then
-            BASE="${{ github.event.repository.default_branch }}"
+            BASE="$DEFAULT_BRANCH"
             FILES_TABLE=$(git diff --numstat "origin/$BASE..HEAD" 2>/dev/null \
               | awk 'BEGIN{print "| File | +Add | -Del |"; print "|---|---:|---:|"} {print "| `" $3 "` | " $1 " | " $2 " |"}')
           fi
@@ -597,7 +606,7 @@ jobs:
             echo "## 🛠️ Draft-Fix Agent"
             echo
             echo "**Repo:** \`$GITHUB_REPOSITORY\`  "
-            echo "**Issue:** [#${ISSUE_NUMBER} — ${ISSUE_TITLE}](${{ github.server_url }}/$GITHUB_REPOSITORY/issues/${ISSUE_NUMBER})  "
+            echo "**Issue:** [#${ISSUE_NUMBER} — ${ISSUE_TITLE}](${GITHUB_SERVER_URL}/$GITHUB_REPOSITORY/issues/${ISSUE_NUMBER})  "
             echo "**Reporter:** @${ISSUE_AUTHOR}  "
             echo "**Status:** $STATUS"
             if [ -n "$PR_URL" ]; then

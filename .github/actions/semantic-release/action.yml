@@ -48,6 +48,10 @@ runs:
 
     - name: 🔧 Install semantic-release
       shell: bash
+      # Inputs and step outputs reach the scripts in this action via env, never
+      # by splicing them into the script text (zizmor: template-injection).
+      env:
+        EXTRA_PLUGINS: ${{ inputs.extra-plugins }}
       run: |
         npm install -g \
           semantic-release@24 \
@@ -57,9 +61,12 @@ runs:
           conventional-changelog-conventionalcommits@8
 
         # Install extra plugins if specified
-        if [ -n "${{ inputs.extra-plugins }}" ]; then
-          echo "Installing extra plugins: ${{ inputs.extra-plugins }}"
-          npm install -g $(echo "${{ inputs.extra-plugins }}" | tr ',' ' ')
+        if [ -n "$EXTRA_PLUGINS" ]; then
+          echo "Installing extra plugins: ${EXTRA_PLUGINS}"
+          # Comma/space-separated list: word splitting is intended; the value
+          # itself is never re-parsed as shell code.
+          # shellcheck disable=SC2086
+          npm install -g ${EXTRA_PLUGINS//,/ }
         fi
 
     - name: 📋 Capture current version
@@ -80,8 +87,9 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        RELEASE_DRY_RUN: ${{ inputs.dry-run }}
       run: |
-        if [ "${{ inputs.dry-run }}" = "true" ]; then
+        if [ "$RELEASE_DRY_RUN" = "true" ]; then
           echo "🧪 Running in dry-run mode..."
           semantic-release --dry-run
         else
@@ -91,9 +99,9 @@ runs:
     - name: 🔍 Check if release was created
       id: check-release
       shell: bash
+      env:
+        BEFORE_VERSION: ${{ steps.before.outputs.version }}
       run: |
-        BEFORE_VERSION="${{ steps.before.outputs.version }}"
-
         if [ -f VERSION ]; then
           AFTER_VERSION=$(cat VERSION)
 
@@ -115,12 +123,12 @@ runs:
     - name: 📝 Generate release summary
       if: always()
       shell: bash
+      env:
+        DRY_RUN: ${{ inputs.dry-run }}
+        RELEASED: ${{ steps.check-release.outputs.released }}
+        NEW_VERSION: ${{ steps.check-release.outputs.version }}
+        OLD_VERSION: ${{ steps.before.outputs.version }}
       run: |
-        DRY_RUN="${{ inputs.dry-run }}"
-        RELEASED="${{ steps.check-release.outputs.released }}"
-        NEW_VERSION="${{ steps.check-release.outputs.version }}"
-        OLD_VERSION="${{ steps.before.outputs.version }}"
-
         cat >> $GITHUB_STEP_SUMMARY << 'EOF'
         ## 🚀 Release Summary
 
