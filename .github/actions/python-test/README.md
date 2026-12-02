@@ -20,7 +20,7 @@ Run Python tests with pytest and coverage. Supports Codecov upload.
 | `src-path` | No | `src/` | Source path for coverage measurement |
 | `coverage-report` | No | `true` | Generate coverage report |
 | `coverage-format` | No | `xml` | Coverage report format |
-| `test-args` | No | `-v` | Additional pytest arguments (parsed by the shell, so quoting such as `-k "not slow"` works; pass a literal, never event data) |
+| `test-args` | No | `-v` | Additional pytest arguments (parsed by the shell, so quoting such as `-k "not slow"` works; arguments only, no operators or redirections; pass a literal, never event data) |
 | `working-directory` | No | `.` | Working directory |
 | `use-uv` | No | `true` | Use `uv` to run pytest |
 | `upload-coverage` | No | `false` | Upload coverage to Codecov |

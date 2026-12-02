@@ -91,8 +91,11 @@ runs:
         # test-args is a shell fragment by contract (quoting such as
         # -k "not slow" is honoured), so it is evaluated by the shell exactly as
         # before. It must only ever hold a literal chosen by the calling
-        # workflow, never event or payload data.
-        if ! eval "EXTRA_TEST_ARGS=(${TEST_ARGS})"; then
+        # workflow, never event or payload data. The newline before ")" keeps a
+        # trailing "# comment" in test-args from swallowing the closing paren.
+        # Arguments only: operators and redirections (||, >, 2>&1) are not
+        # valid inside the array and fail the step.
+        if ! eval "EXTRA_TEST_ARGS=(${TEST_ARGS}"$'\n'")"; then
           echo "::error title=python-test::test-args is not valid shell syntax"
           exit 2
         fi
