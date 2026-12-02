@@ -65,6 +65,31 @@ runs:
         permission-contents: write
 
     # ========================================================================
+    # 🧱 Build Payload
+    # ========================================================================
+    # The client payload is built with jq so every value is JSON-encoded.
+    # Splicing ${{ }} values into a JSON template let a value containing a
+    # quote add or override keys in the payload the downstream repo receives.
+    - name: 🧱 Build client payload
+      id: payload
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        # jq -c emits a single line (newlines inside values are escaped), so
+        # the value cannot break out of the GITHUB_OUTPUT entry.
+        PAYLOAD=$(jq -cn \
+          --arg package "$PACKAGE" \
+          --arg version "$VERSION" \
+          --arg tag "v${VERSION}" \
+          --arg repository "$GITHUB_REPOSITORY" \
+          --arg triggered_by "$GITHUB_ACTOR" \
+          '{package: $package, version: $version, tag: $tag, repository: $repository, triggered_by: $triggered_by}')
+        echo "json=${PAYLOAD}" >> "$GITHUB_OUTPUT"
+
+    # ========================================================================
     # 🔔 Trigger Downstream
     # ========================================================================
     - name: 🔔 Trigger dependency update
@@ -75,14 +100,7 @@ runs:
         token: ${{ steps.app-token.outputs.token }}
         repository: ${{ inputs.owner }}/${{ inputs.target-repo }}
         event-type: ${{ env.EVENT_TYPE }}
-        client-payload: |
-          {
-            "package": "${{ inputs.package }}",
-            "version": "${{ inputs.version }}",
-            "tag": "v${{ inputs.version }}",
-            "repository": "${{ github.repository }}",
-            "triggered_by": "${{ github.actor }}"
-          }
+        client-payload: ${{ steps.payload.outputs.json }}
 
     # ========================================================================
     # 📝 Summary
@@ -91,18 +109,22 @@ runs:
       shell: bash
       env:
         EVENT_TYPE: ${{ inputs.event-type || format('{0}-dependency-update-available', inputs.package) }}
+        OWNER: ${{ inputs.owner }}
+        TARGET_REPO: ${{ inputs.target-repo }}
+        PACKAGE: ${{ inputs.package }}
+        VERSION: ${{ inputs.version }}
       run: |
-        cat >> $GITHUB_STEP_SUMMARY << EOF
-        ## 🔔 Notified: ${{ inputs.target-repo }}
+        cat >> "$GITHUB_STEP_SUMMARY" << EOF
+        ## 🔔 Notified: ${TARGET_REPO}
 
         | Property | Value |
         |:---------|:------|
-        | 🔗 Source | [\`${{ github.repository }}\`](https://github.com/${{ github.repository }}) |
-        | 🎯 Target | [\`${{ inputs.owner }}/${{ inputs.target-repo }}\`](https://github.com/${{ inputs.owner }}/${{ inputs.target-repo }}) |
-        | 📦 Package | \`${{ inputs.package }}\` |
-        | 🏷️ Version | \`${{ inputs.version }}\` |
-        | 🔖 Tag | \`v${{ inputs.version }}\` |
+        | 🔗 Source | [\`${GITHUB_REPOSITORY}\`](https://github.com/${GITHUB_REPOSITORY}) |
+        | 🎯 Target | [\`${OWNER}/${TARGET_REPO}\`](https://github.com/${OWNER}/${TARGET_REPO}) |
+        | 📦 Package | \`${PACKAGE}\` |
+        | 🏷️ Version | \`${VERSION}\` |
+        | 🔖 Tag | \`v${VERSION}\` |
         | 📡 Event | \`${EVENT_TYPE}\` |
-        | 👤 Triggered by | \`${{ github.actor }}\` |
+        | 👤 Triggered by | \`${GITHUB_ACTOR}\` |
 
         EOF
