@@ -17,8 +17,8 @@ Run frontend type checking and linting. Supports Svelte, React, and other Node.j
 |:------|:---------|:--------|:------------|
 | `working-directory` | No | `frontend` | Frontend working directory |
 | `node-version` | No | `20` | Node.js version |
-| `check-command` | No | `npm run check` | Type check command |
-| `lint-command` | No | `npm run lint` | Lint command |
+| `check-command` | No | `npm run check` | Type check command (run by the shell; pass a literal, never event data) |
+| `lint-command` | No | `npm run lint` | Lint command (run by the shell; pass a literal, never event data) |
 | `run-check` | No | `true` | Run type checking |
 | `run-lint` | No | `true` | Run linting |
 

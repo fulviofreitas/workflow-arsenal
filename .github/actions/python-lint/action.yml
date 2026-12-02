@@ -81,14 +81,24 @@ runs:
       if: inputs.check-black == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Inputs reach the scripts in this action via env, never by splicing them
+      # into the script text (zizmor: template-injection). src-path/tests-path
+      # may hold several space-separated paths, so they are expanded unquoted on
+      # purpose: word splitting still applies, but the value is never parsed as
+      # shell code.
+      env:
+        USE_UV: ${{ inputs.use-uv }}
+        LINT_SRC_PATH: ${{ inputs.src-path }}
+        LINT_TESTS_PATH: ${{ inputs.tests-path }}
       run: |
         set +e
         echo "🖤 Running Black formatter check..."
 
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
-          uvx black --check --diff ${{ inputs.src-path }} ${{ inputs.tests-path }}
+        # shellcheck disable=SC2086
+        if [ "$USE_UV" = "true" ]; then
+          uvx black --check --diff $LINT_SRC_PATH $LINT_TESTS_PATH
         else
-          black --check --diff ${{ inputs.src-path }} ${{ inputs.tests-path }}
+          black --check --diff $LINT_SRC_PATH $LINT_TESTS_PATH
         fi
 
         if [ $? -eq 0 ]; then
@@ -108,14 +118,19 @@ runs:
       if: inputs.check-isort == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        USE_UV: ${{ inputs.use-uv }}
+        LINT_SRC_PATH: ${{ inputs.src-path }}
+        LINT_TESTS_PATH: ${{ inputs.tests-path }}
       run: |
         set +e
         echo "📑 Running isort import check..."
 
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
-          uvx isort --check-only --diff ${{ inputs.src-path }} ${{ inputs.tests-path }}
+        # shellcheck disable=SC2086
+        if [ "$USE_UV" = "true" ]; then
+          uvx isort --check-only --diff $LINT_SRC_PATH $LINT_TESTS_PATH
         else
-          isort --check-only --diff ${{ inputs.src-path }} ${{ inputs.tests-path }}
+          isort --check-only --diff $LINT_SRC_PATH $LINT_TESTS_PATH
         fi
 
         if [ $? -eq 0 ]; then
@@ -135,14 +150,19 @@ runs:
       if: inputs.check-ruff == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        USE_UV: ${{ inputs.use-uv }}
+        LINT_SRC_PATH: ${{ inputs.src-path }}
+        LINT_TESTS_PATH: ${{ inputs.tests-path }}
       run: |
         set +e
         echo "⚡ Running Ruff linter..."
 
-        if [ "${{ inputs.use-uv }}" = "true" ]; then
-          uvx ruff check ${{ inputs.src-path }} ${{ inputs.tests-path }}
+        # shellcheck disable=SC2086
+        if [ "$USE_UV" = "true" ]; then
+          uvx ruff check $LINT_SRC_PATH $LINT_TESTS_PATH
         else
-          ruff check ${{ inputs.src-path }} ${{ inputs.tests-path }}
+          ruff check $LINT_SRC_PATH $LINT_TESTS_PATH
         fi
 
         if [ $? -eq 0 ]; then
@@ -161,11 +181,11 @@ runs:
       id: summary
       if: always()
       shell: bash
+      env:
+        BLACK: ${{ steps.black.outputs.passed || 'skipped' }}
+        ISORT: ${{ steps.isort.outputs.passed || 'skipped' }}
+        RUFF: ${{ steps.ruff.outputs.passed || 'skipped' }}
       run: |
-        BLACK="${{ steps.black.outputs.passed || 'skipped' }}"
-        ISORT="${{ steps.isort.outputs.passed || 'skipped' }}"
-        RUFF="${{ steps.ruff.outputs.passed || 'skipped' }}"
-
         echo "### 🧹 Lint Results" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "| Tool | Status |" >> $GITHUB_STEP_SUMMARY

@@ -40,13 +40,17 @@ runs:
     - name: 📝 Generate summary
       if: always()
       shell: bash
+      # Inputs reach the script via env, never spliced into the script text
+      # (zizmor: template-injection).
+      env:
+        WIKI_PATH: ${{ inputs.wiki-path }}
       run: |
-        cat >> $GITHUB_STEP_SUMMARY << EOF
+        cat >> "$GITHUB_STEP_SUMMARY" << EOF
         ## 📚 Wiki Sync Summary
 
         | Property | Value |
         |:---------|:------|
-        | 📁 Source | \`${{ inputs.wiki-path }}\` |
+        | 📁 Source | \`${WIKI_PATH}\` |
         | 🔄 Status | ✅ Synced |
 
         ---

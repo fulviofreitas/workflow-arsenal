@@ -59,14 +59,22 @@ runs:
       id: test
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Inputs reach the script via env instead of being spliced into the
+      # script text (zizmor: template-injection). The commands are shell
+      # commands by contract and are evaluated as such: only ever pass literals
+      # chosen by the calling workflow, never event or payload data.
+      env:
+        RUN_COVERAGE: ${{ inputs.run-coverage }}
+        COVERAGE_COMMAND: ${{ inputs.coverage-command }}
+        TEST_COMMAND: ${{ inputs.test-command }}
       run: |
         set +e
         echo "🧪 Running tests..."
 
-        if [ "${{ inputs.run-coverage }}" = "true" ]; then
-          ${{ inputs.coverage-command }}
+        if [ "$RUN_COVERAGE" = "true" ]; then
+          eval "$COVERAGE_COMMAND"
         else
-          ${{ inputs.test-command }}
+          eval "$TEST_COMMAND"
         fi
 
         EXIT_CODE=$?

@@ -35,5 +35,9 @@ Notify downstream repositories about dependency updates via `repository_dispatch
 ## How It Works
 
 1. Generates a scoped GitHub App token for the target repo
-2. Sends a `repository_dispatch` event with package/version payload
+2. Sends a `repository_dispatch` event with package/version payload (built with `jq`, so every value is JSON-encoded)
 3. The downstream repo can listen for `<package>-dependency-update-available` events
+
+The payload shape is unchanged: `{"package", "version", "tag", "repository", "triggered_by"}`, all strings.
+Receivers should still treat `client_payload` as untrusted input and validate it before use (for example,
+[`wait-for-pypi`](../wait-for-pypi/README.md) validates `package` and `version`).

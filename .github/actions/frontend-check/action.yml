@@ -67,10 +67,16 @@ runs:
       if: inputs.run-check == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # The command reaches the script via env instead of being spliced into
+      # the script text (zizmor: template-injection). It is a shell command by
+      # contract and is evaluated as one: only ever pass a literal chosen by the
+      # calling workflow, never event or payload data.
+      env:
+        CHECK_COMMAND: ${{ inputs.check-command }}
       run: |
         set +e
         echo "🔍 Running type check..."
-        ${{ inputs.check-command }}
+        eval "$CHECK_COMMAND"
         if [ $? -eq 0 ]; then
           echo "passed=true" >> $GITHUB_OUTPUT
           echo "✅ Type check passed"
@@ -85,10 +91,13 @@ runs:
       if: inputs.run-lint == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      # Shell command by contract, evaluated as one (see the check step).
+      env:
+        LINT_COMMAND: ${{ inputs.lint-command }}
       run: |
         set +e
         echo "🧹 Running linter..."
-        ${{ inputs.lint-command }}
+        eval "$LINT_COMMAND"
         if [ $? -eq 0 ]; then
           echo "passed=true" >> $GITHUB_OUTPUT
           echo "✅ Lint check passed"

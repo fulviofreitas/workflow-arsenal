@@ -144,20 +144,27 @@ runs:
     - name: 📝 Generate summary
       if: always()
       shell: bash
+      # Inputs reach the script via env, never spliced into the script text
+      # (zizmor: template-injection).
+      env:
+        SUMMARY_DRY_RUN: ${{ inputs.dry-run }}
+        SUMMARY_LOG_LEVEL: ${{ inputs.log-level }}
+        SUMMARY_RESET_CACHE: ${{ inputs.reset-cache }}
+        SUMMARY_CONFIG_FILE: ${{ inputs.config-file }}
       run: |
-        cat >> $GITHUB_STEP_SUMMARY << EOF
+        cat >> "$GITHUB_STEP_SUMMARY" << EOF
         ## 🔄 Renovate Summary
 
         | Property | Value |
         |:---------|:------|
-        | 🧪 Dry Run | \`${{ inputs.dry-run }}\` |
-        | 📝 Log Level | \`${{ inputs.log-level }}\` |
-        | 🗑️ Cache Reset | \`${{ inputs.reset-cache }}\` |
+        | 🧪 Dry Run | \`${SUMMARY_DRY_RUN}\` |
+        | 📝 Log Level | \`${SUMMARY_LOG_LEVEL}\` |
+        | 🗑️ Cache Reset | \`${SUMMARY_RESET_CACHE}\` |
         | 📦 Cache | \`enabled\` |
 
         ### 📚 Configuration
 
-        - **Config file**: \`${{ inputs.config-file }}\`
+        - **Config file**: \`${SUMMARY_CONFIG_FILE}\`
         - **Authentication**: GitHub App
 
         ---
