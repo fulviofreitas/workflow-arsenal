@@ -7,7 +7,9 @@
     "helpers:pinGitHubActionDigests"
   ],
   "enabledManagers": [
-    "github-actions"
+    "github-actions",
+    // .github/docker/agentic-runner.Dockerfile (FROM node:…)
+    "dockerfile"
   ],
   "labels": [
     "automerge"
@@ -24,6 +26,12 @@
       "matchDatasources": ["github-runners"],
       "automerge": false,
       "labels": ["dependencies", "renovate", "runner-image"] // deliberately no "automerge" label
+    },
+    {
+      "description": "Base image bumps of the agentic-runner image: no CI builds the image on a PR, and a merge publishes :latest, so review them by hand",
+      "matchManagers": ["dockerfile"],
+      "automerge": false,
+      "labels": ["dependencies", "renovate", "docker"] // deliberately no "automerge" label
     }
   ]
 }

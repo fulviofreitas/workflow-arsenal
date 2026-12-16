@@ -159,9 +159,10 @@ jobs:
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file /tmp/ack-comment.md
 
       - name: Checkout base branch
-        # actions/checkout@v6.0.2 pinned to full SHA for supply-chain safety.
+        # Pinned to full SHA for supply-chain safety; the version comment on
+        # the uses: line lets Renovate track and bump it.
         # Default checkout (base branch, no PR head).
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
