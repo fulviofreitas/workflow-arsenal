@@ -169,11 +169,15 @@ Generate repository metrics SVGs using [lowlighter/metrics](https://github.com/l
 ```yaml
 jobs:
   metrics:
-    uses: fulviofreitas/workflow-arsenal/.github/workflows/reusable-metrics.yml@master
+    permissions:
+      contents: read
+    uses: fulviofreitas/workflow-arsenal/.github/workflows/reusable-metrics.yml@<sha> # vX.Y.Z
     with:
       repo: my-repo-name
-      branch: master
-    secrets: inherit
+      branch: metrics   # recommended; omit to keep committing to master
+    secrets:
+      RENOVATE_APP_ID: ${{ secrets.RENOVATE_APP_ID }}
+      RENOVATE_APP_PRIVATE_KEY: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
 ```
 
 ### Inputs
@@ -181,23 +185,53 @@ jobs:
 | Input | Required | Default | Description |
 |:------|:---------|:--------|:------------|
 | `repo` | **Yes** | — | Repository name (e.g., `eero-api`) |
-| `branch` | No | `master` | Branch to commit metrics to |
+| `branch` | No | `master` | Branch to commit metrics to. Created from the default branch if it does not exist (see below) |
 | `filename` | No | `metrics.repository.svg` | Output filename |
 | `template` | No | `repository` | Metrics template to use |
 | `languages_limit` | No | `8` | Number of languages to show |
-| `include_stargazers` | No | `true` | Include stargazers chart |
+| `include_stargazers` | No | `true` | Include the total stargazers chart (full history since the repo was created). Set `false` for repos with no stars |
 | `include_followup` | No | `true` | Include follow-up issues/PRs section |
+| `include_contributors` | No | `true` | Include contributors section. Bots (`ff-renovate[bot]`, `dependabot[bot]`, `github-actions[bot]`, `semantic-release-bot`) are excluded |
+
+### Committing to a dedicated `metrics` branch
+
+The card is regenerated daily. Committed to the default branch, those commits
+fill its history, and the card counts them in its own activity squares. Pass
+`branch: metrics` to commit the card to a separate branch instead:
+
+- If the branch does not exist, the workflow creates it from the head of the
+  default branch, with the App token. An existing branch is never reset,
+  overwritten or force-pushed; each run adds one commit on top of it.
+- The README on the default branch can no longer use a relative link, because
+  the file is not on that branch. Link the raw file on the `metrics` branch:
+
+  ```markdown
+  ![Repository Metrics](https://raw.githubusercontent.com/<owner>/<repo>/metrics/metrics.repository.svg)
+  ```
+
+  The URL serves the SVG as `image/svg+xml` and is cached for up to five
+  minutes, so a new card can take that long to appear.
+
+The default stays `master`, so callers that do not set `branch` (or set it to
+their default branch) keep committing where they do today.
 
 ### Secrets
 
-Requires `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY` (pass via `secrets: inherit`).
+Requires `RENOVATE_APP_ID` and `RENOVATE_APP_PRIVATE_KEY`. The App needs
+`Contents: read and write` (commit the card, create the branch) and read
+access to issues and pull requests.
 
 ### Generated Metrics
 
+- Repository header: description, license, creation date, watchers, forks
+- Recent activity and commit activity squares (default branch, last 14 days)
 - Language distribution
-- Repository traffic and stargazers
+- Total stargazers over time (graph chart)
 - Open/closed issues and PRs follow-up
-- Overall repository activity
+- Contributors, without bots
+
+Repository traffic is not shown: the `traffic` plugin needs the App to have
+`Administration: read`, so it is not enabled.
 
 ---
 
