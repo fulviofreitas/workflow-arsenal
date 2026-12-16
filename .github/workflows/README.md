@@ -223,12 +223,12 @@ access to issues and pull requests.
 
 ### Generated Metrics
 
-- Repository header: description, license, creation date, watchers, forks
-- Recent activity and commit activity squares (default branch, last 14 days)
-- Language distribution
-- Total stargazers over time (graph chart)
-- Open/closed issues and PRs follow-up
-- Contributors, without bots
+- Header: creation date, deployments, disk usage, environments, and one
+  activity square per day for commits on the default branch (last 14 days)
+- Issues and pull requests status (open, closed, merged, drafts)
+- Most used languages
+- Total stargazers over time, since the repo was created
+- Contributors of the default branch, without bots
 
 Repository traffic is not shown: the `traffic` plugin needs the App to have
 `Administration: read`, so it is not enabled.
